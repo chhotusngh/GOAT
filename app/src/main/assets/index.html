@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GOAT — Bagh Bakri</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cinzel for Royal Display, Inter for crisp UI -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styling for fonts, arena ambiance, and piece animations */
+        :root {
+            --bg-obsidian: #07090e;
+            --bg-slate: #111622;
+            --gold-primary: #f5c542;
+            --gold-dark: #b8860b;
+            --crimson: #e11d48;
+            --aura-cyan: #22d3ee;
+            --aura-emerald: #10b981;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1c2438 0%, #0a0d14 55%, #05070a 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-royal {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Subtle gold border glow for the board container */
+        .arena-card {
+            background: linear-gradient(145deg, rgba(20, 26, 40, 0.92), rgba(9, 12, 20, 0.96));
+            border: 1px solid rgba(245, 197, 66, 0.25);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.8),
+                        inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+        }
+
+        /* Smooth transitions for SVG pieces */
+        .piece-group {
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+        }
+
+        /* Pulsing Aura Halo for the GOAT tokens */
+        @keyframes goatAuraPulse {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.75;
+            }
+            50% {
+                transform: scale(1.22);
+                opacity: 0.25;
+            }
+            100% {
+                transform: scale(0.95);
+                opacity: 0.75;
+            }
+        }
+
+        .goat-aura-ring {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: goatAuraPulse 2.4s ease-in-out infinite;
+        }
+
+        /* Tiger Royal glow pulse */
+        @keyframes tigerGlowPulse {
+            0%, 100% {
+                filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.65));
+            }
+            50% {
+                filter: drop-shadow(0 0 16px rgba(225, 29, 72, 0.85));
+            }
+        }
+
+        .tiger-glow {
+            animation: tigerGlowPulse 2.8s ease-in-out infinite;
+        }
+
+        /* Selected piece ring */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .selected-ring {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: spinSlow 6s linear infinite;
+        }
+
+        /* Highlight node pulse for valid moves & hunts */
+        @keyframes targetPulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.2); opacity: 0.45; }
+        }
+
+        .target-indicator {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: targetPulse 1.3s ease-in-out infinite;
+        }
+
+        /* Hunt flash explosion animation */
+        @keyframes huntShockwave {
+            0% { r: 10; opacity: 1; stroke-width: 8; }
+            100% { r: 62; opacity: 0; stroke-width: 0; }
+        }
+
+        .hunt-shockwave {
+            animation: huntShockwave 0.55s ease-out forwards;
+        }
+
+        /* Subtle button bevel */
+        .btn-royal {
+            background: linear-gradient(180deg, #f5c542 0%, #d49b1a 100%);
+            color: #0b0f19;
+            box-shadow: 0 4px 14px rgba(245, 197, 66, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+        .btn-royal:hover {
+            filter: brightness(1.08);
+        }
+        .btn-royal:active {
+            transform: translateY(1px);
+        }
+
+        /* Confetti canvas overlay */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between px-3 py-4 sm:py-6 selection:bg-amber-500/30">
+
+    <!-- Confetti Canvas for Victory -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- HEADER -->
+    <header class="w-full max-w-xl flex items-center justify-between mb-3 sm:mb-4 px-1">
+        <div>
+            <div class="flex items-baseline gap-2">
+                <h1 class="font-royal text-3xl sm:text-4xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-500 drop-shadow-sm">
+                    GOAT
+                </h1>
+                <span class="text-xs sm:text-sm uppercase tracking-[0.22em] text-cyan-300/80 font-semibold">
+                    Bagh Bakri
+                </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-400">
+                1 Royal Tiger vs 3 Aura Goats • Hunt or Trap
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Sound FX Toggle -->
+            <button id="soundToggleBtn" title="Toggle Sound" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 hover:border-amber-400/50 text-slate-200 transition active:scale-95">
+                <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="soundOffIcon" class="w-5 h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+
+            <!-- Rules Modal Button -->
+            <button id="rulesBtn" class="px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80 hover:border-cyan-400/50 text-xs sm:text-sm font-medium text-slate-200 transition active:scale-95">
+                Rules
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN ARENA -->
+    <main class="w-full max-w-xl flex flex-col gap-3 sm:gap-4 flex-1">
+
+        <!-- HUD BAR -->
+        <section class="grid grid-cols-3 gap-2 sm:gap-3">
+            <!-- Current Turn -->
+            <div id="turnCard" class="arena-card rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center text-center transition-all duration-300 border-amber-400/40">
+                <span class="text-[10px] uppercase tracking-widest text-slate-400 mb-0.5">Turn</span>
+                <div class="flex items-center gap-1.5">
+                    <span id="turnDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]"></span>
+                    <span id="turnText" class="text-xs sm:text-sm font-bold text-amber-300">Tiger</span>
+                </div>
+            </div>
+
+            <!-- Goats Remaining -->
+            <div class="arena-card rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center text-center">
+                <span class="text-[10px] uppercase tracking-widest text-slate-400 mb-1">Goats Left</span>
+                <div class="flex items-center gap-1.5" id="goatPips">
+                    <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] transition-all duration-300"></span>
+                    <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] transition-all duration-300"></span>
+                    <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] transition-all duration-300"></span>
+                </div>
+                <span id="huntedText" class="text-[10px] text-slate-400 mt-0.5">0/3 hunted</span>
+            </div>
+
+            <!-- Tiger Mobility -->
+            <div id="mobilityCard" class="arena-card rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center text-center transition-all">
+                <span class="text-[10px] uppercase tracking-widest text-slate-400 mb-0.5">Tiger Moves</span>
+                <span id="tigerMovesCount" class="text-base sm:text-lg font-bold text-slate-100 leading-none">3</span>
+                <span id="tigerStatusHint" class="text-[10px] text-emerald-400 mt-0.5">Free</span>
+            </div>
+        </section>
+
+        <!-- MODE & AI SIDE BAR -->
+        <section class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-1 border border-slate-700/70">
+                <button data-mode="pvp" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-400 text-slate-950 shadow">
+                    2 Players
+                </button>
+                <button data-mode="ai" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+                    vs AI
+                </button>
+            </div>
+
+            <!-- Shown only in vs AI mode -->
+            <div id="aiSideSelector" class="hidden items-center gap-1.5 text-xs">
+                <span class="text-slate-400">Play as:</span>
+                <button data-side="tiger" class="ai-side-btn px-2.5 py-1 rounded-lg border border-amber-400/60 bg-amber-500/20 text-amber-300 font-semibold transition">
+                    Tiger
+                </button>
+                <button data-side="goat" class="ai-side-btn px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/70 text-slate-300 font-semibold transition">
+                    Goats
+                </button>
+            </div>
+
+            <!-- Move Counter -->
+            <div class="text-xs text-slate-400 ml-auto">
+                Moves: <span id="moveCounter" class="font-semibold text-slate-200">0</span>
+            </div>
+        </section>
+
+        <!-- BOARD ARENA -->
+        <section class="arena-card rounded-3xl p-2 sm:p-4 relative flex items-center justify-center shadow-2xl">
+            <!-- Subtle status banner overlay inside board -->
+            <div id="toastBanner" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full text-xs font-semibold tracking-wide bg-slate-900/90 border border-amber-400/40 text-amber-200 opacity-0 transition-opacity duration-300 shadow-lg whitespace-nowrap">
+                Tiger Hunted a Goat!
+            </div>
+
+            <!-- Exact 10-Node SVG Board -->
+            <svg id="gameBoard" viewBox="0 0 600 540" class="w-full h-auto max-w-[540px] select-none touch-manipulation">
+                <defs>
+                    <!-- Gold gradient for board lines -->
+                    <linearGradient id="boardLineGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#f5c542" stop-opacity="0.85"/>
+                        <stop offset="60%" stop-color="#c99a2e" stop-opacity="0.65"/>
+                        <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.6"/>
+                    </linearGradient>
+
+                    <!-- Tiger royal medallion gradient -->
+                    <radialGradient id="tigerMedallionGrad" cx="40%" cy="35%" r="65%">
+                        <stop offset="0%" stop-color="#fde047"/>
+                        <stop offset="45%" stop-color="#f59e0b"/>
+                        <stop offset="85%" stop-color="#b91c1c"/>
+                        <stop offset="100%" stop-color="#450a0a"/>
+                    </radialGradient>
+
+                    <!-- Goat aura medallion gradient -->
+                    <radialGradient id="goatMedallionGrad" cx="40%" cy="30%" r="70%">
+                        <stop offset="0%" stop-color="#ecfeff"/>
+                        <stop offset="40%" stop-color="#22d3ee"/>
+                        <stop offset="80%" stop-color="#059669"/>
+                        <stop offset="100%" stop-color="#064e3b"/>
+                    </radialGradient>
+
+                    <!-- Ambient board glow -->
+                    <radialGradient id="arenaAmbient" cx="50%" cy="45%" r="55%">
+                        <stop offset="0%" stop-color="#f5c542" stop-opacity="0.09"/>
+                        <stop offset="65%" stop-color="#22d3ee" stop-opacity="0.04"/>
+                        <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+
+                <!-- Ambient background glow behind triangle -->
+                <rect x="0" y="0" width="600" height="540" fill="url(#arenaAmbient)" rx="24"/>
+
+                <!-- Decorative subtle triangle fill -->
+                <polygon points="300,70 110,350 490,350" fill="rgba(245, 197, 66, 0.035)"/>
+
+                <!-- Board Edges Group -->
+                <g id="edgesLayer"></g>
+
+                <!-- Node Pedestals & Intersections Group -->
+                <g id="nodesLayer"></g>
+
+                <!-- Valid Move / Hunt Highlights Group -->
+                <g id="highlightsLayer"></g>
+
+                <!-- Effects (Shockwave) Group -->
+                <g id="effectsLayer"></g>
+
+                <!-- Pieces Layer (Tiger & Goats) -->
+                <g id="piecesLayer"></g>
+            </svg>
+        </section>
+
+        <!-- ACTION CONTROLS -->
+        <section class="flex items-center justify-center gap-3 pt-1">
+            <button id="undoBtn" disabled class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 text-sm font-semibold transition hover:border-slate-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/>
+                </svg>
+                Undo
+            </button>
+            <button id="restartBtn" class="btn-royal flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold tracking-wide transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.49 9A9 9 0 005.64 5.64L4 9m16 6l-1.64 3.36A9 9 0 013.51 15"/>
+                </svg>
+                New Game
+            </button>
+        </section>
+    </main>
+
+    <!-- RULES MODAL -->
+    <div id="rulesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="arena-card rounded-3xl max-w-md w-full p-6 relative border border-amber-400/30 shadow-2xl">
+            <button id="closeRulesBtn" class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <h2 class="font-royal text-2xl font-bold text-amber-300 mb-1">How to Play GOAT</h2>
+            <p class="text-xs text-cyan-300/80 mb-4">Bagh Bakri — Classic Indian Hunt & Trap Game</p>
+
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                    <h3 class="font-bold text-amber-300 text-xs uppercase tracking-wider mb-1">🐅 Tiger's Goal (Hunt)</h3>
+                    <p>Start at the top square pedestal. Move to an adjacent empty point, OR <strong class="text-white">jump straight over a Goat</strong> to an empty point behind it to hunt it. Hunt all <strong class="text-white">3 Goats</strong> to win!</p>
+                </div>
+                <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/25">
+                    <h3 class="font-bold text-cyan-300 text-xs uppercase tracking-wider mb-1">🐐 Goats' Goal (Trap)</h3>
+                    <p>Move one adjacent empty point per turn. Goats <strong class="text-white">cannot hunt</strong> the Tiger. Surround and trap the Tiger so it has <strong class="text-white">0 legal moves</strong> left — checkmate style!</p>
+                </div>
+                <p class="text-xs text-slate-400 pt-1">
+                    <strong>Hinglish Tip:</strong> Straight line par 3 points hon, beech mein Bakri ho, ek side Tiger aur dusri side khaali — Tiger jump karke Bakri ko hunt kar lega!
+                </p>
+            </div>
+
+            <button id="gotItRulesBtn" class="btn-royal w-full mt-5 py-2.5 rounded-xl font-bold text-sm">
+                Let's Play!
+            </button>
+        </div>
+    </div>
+
+    <!-- VICTORY OVERLAY MODAL -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="arena-card rounded-3xl max-w-sm w-full p-7 text-center relative border-2 border-amber-400/50 shadow-[0_0_60px_rgba(245,197,66,0.25)]">
+            <div id="victoryEmoji" class="text-5xl mb-3 drop-shadow-lg">👑</div>
+            <h2 id="victoryTitle" class="font-royal text-3xl font-extrabold text-amber-300 tracking-wide mb-1">
+                Tiger Wins!
+            </h2>
+            <p id="victorySubtitle" class="text-sm text-slate-300 mb-5">
+                All 3 Goats have been hunted.
+            </p>
+
+            <div class="flex justify-center gap-6 mb-6 text-xs">
+                <div class="flex flex-col">
+                    <span class="text-slate-400 uppercase tracking-wider">Moves</span>
+                    <span id="victoryMoves" class="text-lg font-bold text-white">0</span>
+                </div>
+                <div class="w-px bg-slate-700"></div>
+                <div class="flex flex-col">
+                    <span class="text-slate-400 uppercase tracking-wider">Hunted</span>
+                    <span id="victoryHunted" class="text-lg font-bold text-white">3/3</span>
+                </div>
+            </div>
+
+            <button id="playAgainBtn" class="btn-royal w-full py-3 rounded-xl font-bold text-sm tracking-wide">
+                Play Again
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =====================================================================
+         * GOAT (Bagh Bakri) — Core Game Engine & UI Controller
+         * Exact 10-node geometry matching the hand-drawn board.
+         * =====================================================================
+         */
+
+        // 1. EXACT 10-NODE BOARD GEOMETRY
+        const NODES = {
+            '0':  { id: '0',  x: 300, y: 70,  isApex: true },
+            'L1': { id: 'L1', x: 205, y: 210 },
+            'M1': { id: 'M1', x: 300, y: 210 },
+            'R1': { id: 'R1', x: 395, y: 210 },
+            'L2': { id: 'L2', x: 110, y: 350 },
+            'M2': { id: 'M2', x: 300, y: 350 },
+            'R2': { id: 'R2', x: 490, y: 350 },
+            'L3': { id: 'L3', x: 110, y: 470 },
+            'M3': { id: 'M3', x: 300, y: 470 },
+            'R3': { id: 'R3', x: 490, y: 470 }
+        };
+
+        // Edges connecting adjacent nodes
+        const EDGES = [
+            // Left slant: 0—L1—L2
+            ['0', 'L1'], ['L1', 'L2'],
+            // Right slant: 0—R1—R2
+            ['0', 'R1'], ['R1', 'R2'],
+            // Upper vertical center line ONLY: 0—M1 (NO edge between M1 and M2)
+            ['0', 'M1'],
+            // Lower vertical stem: M2—M3
+            ['M2', 'M3'],
+            // Horizontal 1: L1—M1—R1
+            ['L1', 'M1'], ['M1', 'R1'],
+            // Horizontal 2: L2—M2—R2
+            ['L2', 'M2'], ['M2', 'R2'],
+            // Horizontal 3: L3—M3—R3
+            ['L3', 'M3'], ['M3', 'R3']
+        ];
+
+        // Build adjacency map for fast lookup
+        const ADJACENCY = {};
+        Object.keys(NODES).forEach(id => ADJACENCY[id] = []);
+        EDGES.forEach(([a, b]) => {
+            ADJACENCY[a].push(b);
+            ADJACENCY[b].push(a);
+        });
+
+        // Straight-line collinear 3-point triples for Tiger jumps
+        // (NO [0, M1, M2] or [M1, M2, M3] because there is no edge between M1 and M2)
+        const JUMP_TRIPLES = [
+            ['0', 'L1', 'L2'],
+            ['0', 'R1', 'R2'],
+            ['L1', 'M1', 'R1'],
+            ['L2', 'M2', 'R2'],
+            ['L3', 'M3', 'R3']
+        ];
+
+        // 2. SOUND ENGINE (Web Audio API — zero external assets)
+        class SoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playMove(isTiger) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isTiger ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(isTiger ? 210 : 520, now);
+                osc.frequency.exponentialRampToValueAtTime(isTiger ? 110 : 340, now + 0.11);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+            playSelect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(680, now);
+                osc.frequency.exponentialRampToValueAtTime(860, now + 0.05);
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+            playHunt() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Low roar-like thud
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(420, now);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const t = now + i * 0.11;
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.14, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.46);
+                });
+            }
+        }
+        const sound = new SoundFX();
+
+        // 3. GAME STATE
+        let state = {
+            tigerPos: '0',
+            goats: [
+                { id: 'G1', pos: 'L3', alive: true },
+                { id: 'G2', pos: 'M3', alive: true },
+                { id: 'G3', pos: 'R3', alive: true }
+            ],
+            turn: 'tiger', // 'tiger' or 'goat'
+            selectedPiece: null, // 'TIGER' or 'G1'|'G2'|'G3'
+            moveCount: 0,
+            history: [],
+            gameOver: false,
+            winner: null,
+            mode: 'pvp', // 'pvp' or 'ai'
+            playerSide: 'tiger' // used when mode === 'ai'
+        };
+
+        // DOM references
+        const edgesLayer = document.getElementById('edgesLayer');
+        const nodesLayer = document.getElementById('nodesLayer');
+        const highlightsLayer = document.getElementById('highlightsLayer');
+        const effectsLayer = document.getElementById('effectsLayer');
+        const piecesLayer = document.getElementById('piecesLayer');
+
+        const turnCard = document.getElementById('turnCard');
+        const turnDot = document.getElementById('turnDot');
+        const turnText = document.getElementById('turnText');
+        const goatPips = document.getElementById('goatPips');
+        const huntedText = document.getElementById('huntedText');
+        const tigerMovesCount = document.getElementById('tigerMovesCount');
+        const tigerStatusHint = document.getElementById('tigerStatusHint');
+        const moveCounter = document.getElementById('moveCounter');
+        const undoBtn = document.getElementById('undoBtn');
+        const toastBanner = document.getElementById('toastBanner');
+
+        // Helper: SVG element creator
+        function createSVGEl(tag, attrs = {}) {
+            const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            for (const [k, v] of Object.entries(attrs)) {
+                el.setAttribute(k, v);
+            }
+            return el;
+        }
+
+        // 4. BOARD RENDERING (Static Geometry)
+        function drawBoardBase() {
+            edgesLayer.innerHTML = '';
+            nodesLayer.innerHTML = '';
+
+            // Draw straight edges with subtle glow underlay
+            EDGES.forEach(([a, b]) => {
+                const p1 = NODES[a];
+                const p2 = NODES[b];
+                // Shadow/glow line
+                edgesLayer.appendChild(createSVGEl('line', {
+                    x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+                    stroke: '#f5c542',
+                    'stroke-opacity': '0.16',
+                    'stroke-width': '10',
+                    'stroke-linecap': 'round'
+                }));
+                // Main crisp line
+                edgesLayer.appendChild(createSVGEl('line', {
+                    x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+                    stroke: 'url(#boardLineGrad)',
+                    'stroke-width': '4',
+                    'stroke-linecap': 'round'
+                }));
+            });
+
+            // Draw node pedestals & intersections
+            Object.values(NODES).forEach(node => {
+                const g = createSVGEl('g', {
+                    class: 'cursor-pointer',
+                    'data-node-id': node.id
+                });
+
+                if (node.isApex) {
+                    // Distinctive Royal Square Pedestal for Node 0 (matches user drawing)
+                    g.appendChild(createSVGEl('rect', {
+                        x: node.x - 32, y: node.y - 32,
+                        width: 64, height: 64, rx: 10,
+                        fill: '#141926',
+                        stroke: '#f5c542',
+                        'stroke-width': '2.5',
+                        'stroke-opacity': '0.85'
+                    }));
+                    g.appendChild(createSVGEl('rect', {
+                        x: node.x - 24, y: node.y - 24,
+                        width: 48, height: 48, rx: 6,
+                        fill: 'rgba(245, 197, 66, 0.08)',
+                        stroke: '#f5c542',
+                        'stroke-width': '1',
+                        'stroke-dasharray': '4 3',
+                        'stroke-opacity': '0.55'
+                    }));
+                } else {
+                    // Sleek circular intersections
+                    g.appendChild(createSVGEl('circle', {
+                        cx: node.x, cy: node.y, r: 16,
+                        fill: '#121826',
+                        stroke: node.y === 470 ? '#22d3ee' : '#f5c542',
+                        'stroke-width': '2',
+                        'stroke-opacity': '0.5'
+                    }));
+                    g.appendChild(createSVGEl('circle', {
+                        cx: node.x, cy: node.y, r: 5.5,
+                        fill: node.y === 470 ? '#22d3ee' : '#f5c542',
+                        'fill-opacity': '0.75'
+                    }));
+                }
+
+                // Invisible generous tap target for mobile friendliness
+                const tapCircle = createSVGEl('circle', {
+                    cx: node.x, cy: node.y, r: 34,
+                    fill: 'transparent'
+                });
+                g.appendChild(tapCircle);
+                g.addEventListener('click', () => handleNodeClick(node.id));
+                nodesLayer.appendChild(g);
+            });
+        }
+
+        // 5. PIECE SVG FACTORIES
+        function createTigerElement() {
+            const g = createSVGEl('g', { id: 'piece-TIGER', class: 'piece-group tiger-glow' });
+            g.addEventListener('click', (e) => {
+                e.stopPropagation();
+                handlePieceClick('TIGER');
+            });
+
+            // Selection spinning dashed halo (hidden unless selected)
+            g.appendChild(createSVGEl('circle', {
+                id: 'select-ring-TIGER',
+                cx: 0, cy: 0, r: 31,
+                fill: 'none',
+                stroke: '#fde047',
+                'stroke-width': '2.5',
+                'stroke-dasharray': '8 6',
+                class: 'selected-ring hidden'
+            }));
+
+            // Outer ornate crimson/gold rim
+            g.appendChild(createSVGEl('circle', {
+                cx: 0, cy: 0, r: 25,
+                fill: 'url(#tigerMedallionGrad)',
+                stroke: '#fef08a',
+                'stroke-width': '2.5'
+            }));
+
+            // Inner ring
+            g.appendChild(createSVGEl('circle', {
+                cx: 0, cy: 0, r: 20,
+                fill: 'none',
+                stroke: 'rgba(69,10,10,0.65)',
+                'stroke-width': '1.5'
+            }));
+
+            // Royal Crown emblem at top of medallion
+            g.appendChild(createSVGEl('path', {
+                d: 'M -9 -10 L -11 -16 L -4 -12 L 0 -18 L 4 -12 L 11 -16 L 9 -10 Z',
+                fill: '#fef08a',
+                stroke: '#78350f',
+                'stroke-width': '0.8'
+            }));
+
+            // Stylized Tiger head/face emblem
+            g.appendChild(createSVGEl('path', {
+                d: 'M -10 -4 Q -13 -8 -8 -9 L -4 -6 L 4 -6 L 8 -9 Q 13 -8 10 -4 Q 13 3 7 10 Q 0 15 -7 10 Q -13 3 -10 -4 Z',
+                fill: '#1c1008',
+                'fill-opacity': '0.82'
+            }));
+            // Tiger eyes (glowing amber)
+            g.appendChild(createSVGEl('ellipse', { cx: -4.5, cy: 0.5, rx: 2.2, ry: 1.4, fill: '#fde047' }));
+            g.appendChild(createSVGEl('ellipse', { cx: 4.5, cy: 0.5, rx: 2.2, ry: 1.4, fill: '#fde047' }));
+            // Tiger nose / muzzle accent
+            g.appendChild(createSVGEl('path', {
+                d: 'M -2.5 5 L 2.5 5 L 0 8 Z',
+                fill: '#fb923c'
+            }));
+            // Forehead royal stripe
+            g.appendChild(createSVGEl('path', {
+                d: 'M 0 -6 L 0 -1 M -3 -4.5 L -1.5 -2 M 3 -4.5 L 1.5 -2',
+                stroke: '#f59e0b',
+                'stroke-width': '1.4',
+                'stroke-linecap': 'round'
+            }));
+
+            return g;
+        }
+
+        function createGoatElement(goatId) {
+            const g = createSVGEl('g', { id: `piece-${goatId}`, class: 'piece-group' });
+            g.addEventListener('click', (e) => {
+                e.stopPropagation();
+                handlePieceClick(goatId);
+            });
+
+            // Pulsing Aura Halo (GOAT aura!)
+            g.appendChild(createSVGEl('circle', {
+                cx: 0, cy: 0, r: 24,
+                fill: 'rgba(34, 211, 238, 0.25)',
+                stroke: '#22d3ee',
+                'stroke-width': '1.8',
+                class: 'goat-aura-ring'
+            }));
+
+            // Selection spinning dashed halo
+            g.appendChild(createSVGEl('circle', {
+                id: `select-ring-${goatId}`,
+                cx: 0, cy: 0, r: 28,
+                fill: 'none',
+                stroke: '#67e8f9',
+                'stroke-width': '2.5',
+                'stroke-dasharray': '7 5',
+                class: 'selected-ring hidden'
+            }));
+
+            // Main glossy aura medallion
+            g.appendChild(createSVGEl('circle', {
+                cx: 0, cy: 0, r: 20,
+                fill: 'url(#goatMedallionGrad)',
+                stroke: '#ecfeff',
+                'stroke-width': '2'
+            }));
+
+            // Minimal Crown-Goat silhouette icon
+            // Horns curving back
+            g.appendChild(createSVGEl('path', {
+                d: 'M -4 -5 Q -10 -14 -3 -15 M 4 -5 Q 10 -14 3 -15',
+                fill: 'none',
+                stroke: '#ecfeff',
+                'stroke-width': '2.2',
+                'stroke-linecap': 'round'
+            }));
+            // Goat head silhouette
+            g.appendChild(createSVGEl('path', {
+                d: 'M -6 -5 Q 0 -7 6 -5 L 8 -1 L 5 2 L 3 10 Q 0 13 -3 10 L -5 2 L -8 -1 Z',
+                fill: '#042f2e'
+            }));
+            // Tiny glowing eyes
+            g.appendChild(createSVGEl('circle', { cx: -2.8, cy: 0.5, r: 1.2, fill: '#67e8f9' }));
+            g.appendChild(createSVGEl('circle', { cx: 2.8, cy: 0.5, r: 1.2, fill: '#67e8f9' }));
+            // Little crown spark
+            g.appendChild(createSVGEl('path', {
+                d: 'M -3 -8 L 0 -11 L 3 -8',
+                fill: 'none',
+                stroke: '#fde047',
+                'stroke-width': '1.6',
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round'
+            }));
+
+            return g;
+        }
+
+        function initPiecesLayer() {
+            piecesLayer.innerHTML = '';
+            piecesLayer.appendChild(createTigerElement());
+            ['G1', 'G2', 'G3'].forEach(id => {
+                piecesLayer.appendChild(createGoatElement(id));
+            });
+        }
+
+        // 6. RULES & LEGAL MOVE COMPUTATION
+        function getOccupant(nodeId, st = state) {
+            if (st.tigerPos === nodeId) return 'TIGER';
+            const goat = st.goats.find(g => g.alive && g.pos === nodeId);
+            return goat ? goat.id : null;
+        }
+
+        function getTigerLegalMoves(st = state) {
+            const moves = [];
+            const from = st.tigerPos;
+
+            // Adjacent empty moves
+            ADJACENCY[from].forEach(to => {
+                if (!getOccupant(to, st)) {
+                    moves.push({ type: 'move', from, to, captured: null });
+                }
+            });
+
+            // Collinear jump-capture moves
+            JUMP_TRIPLES.forEach(([a, mid, b]) => {
+                if (from === a && !getOccupant(b, st)) {
+                    const midOcc = getOccupant(mid, st);
+                    if (midOcc && midOcc !== 'TIGER') {
+                        moves.push({ type: 'hunt', from, to: b, captured: midOcc });
+                    }
+                } else if (from === b && !getOccupant(a, st)) {
+                    const midOcc = getOccupant(mid, st);
+                    if (midOcc && midOcc !== 'TIGER') {
+                        moves.push({ type: 'hunt', from, to: a, captured: midOcc });
+                    }
+                }
+            });
+
+            return moves;
+        }
+
+        function getGoatLegalMoves(goatId, st = state) {
+            const goat = st.goats.find(g => g.id === goatId && g.alive);
+            if (!goat) return [];
+            return ADJACENCY[goat.pos]
+                .filter(to => !getOccupant(to, st))
+                .map(to => ({ type: 'move', from: goat.pos, to, goatId }));
+        }
+
+        function getAllGoatsLegalMoves(st = state) {
+            const all = [];
+            st.goats.forEach(g => {
+                if (g.alive) all.push(...getGoatLegalMoves(g.id, st));
+            });
+            return all;
+        }
+
+        // 7. INTERACTION HANDLERS
+        function isHumanTurn() {
+            if (state.gameOver) return false;
+            if (state.mode === 'pvp') return true;
+            return state.turn === state.playerSide;
+        }
+
+        function handlePieceClick(pieceId) {
+            if (!isHumanTurn()) return;
+
+            if (state.turn === 'tiger' && pieceId === 'TIGER') {
+                sound.playSelect();
+                state.selectedPiece = state.selectedPiece === 'TIGER' ? null : 'TIGER';
+                renderHighlights();
+                renderPieces();
+            } else if (state.turn === 'goat' && pieceId !== 'TIGER') {
+                sound.playSelect();
+                state.selectedPiece = state.selectedPiece === pieceId ? null : pieceId;
+                renderHighlights();
+                renderPieces();
+            }
+        }
+
+        function handleNodeClick(nodeId) {
+            if (!isHumanTurn() || !state.selectedPiece) return;
+
+            if (state.turn === 'tiger' && state.selectedPiece === 'TIGER') {
+                const legal = getTigerLegalMoves();
+                const chosen = legal.find(m => m.to === nodeId);
+                if (chosen) {
+                    executeMove(chosen);
+                } else {
+                    state.selectedPiece = null;
+                    renderHighlights();
+                    renderPieces();
+                }
+            } else if (state.turn === 'goat' && state.selectedPiece !== 'TIGER') {
+                const legal = getGoatLegalMoves(state.selectedPiece);
+                const chosen = legal.find(m => m.to === nodeId);
+                if (chosen) {
+                    executeMove(chosen);
+                } else {
+                    state.selectedPiece = null;
+                    renderHighlights();
+                    renderPieces();
+                }
+            }
+        }
+
+        function saveSnapshot() {
+            state.history.push({
+                tigerPos: state.tigerPos,
+                goats: state.goats.map(g => ({ ...g })),
+                turn: state.turn,
+                moveCount: state.moveCount
+            });
+        }
+
+        function executeMove(move) {
+            saveSnapshot();
+            state.selectedPiece = null;
+            state.moveCount++;
+
+            if (state.turn === 'tiger') {
+                state.tigerPos = move.to;
+                if (move.type === 'hunt' && move.captured) {
+                    const goat = state.goats.find(g => g.id === move.captured);
+                    if (goat) {
+                        triggerHuntEffect(NODES[goat.pos].x, NODES[goat.pos].y);
+                        goat.alive = false;
+                    }
+                    sound.playHunt();
+                    showToast('Tiger hunted a Goat! 🔥');
+                } else {
+                    sound.playMove(true);
+                }
+                state.turn = 'goat';
+            } else {
+                const goat = state.goats.find(g => g.id === move.goatId);
+                if (goat) goat.pos = move.to;
+                sound.playMove(false);
+                state.turn = 'tiger';
+            }
+
+            renderAll();
+            checkWinCondition();
+
+            // Trigger AI if applicable
+            if (!state.gameOver && state.mode === 'ai' && state.turn !== state.playerSide) {
+                setTimeout(performAIMove, 520);
+            }
+        }
+
+        function triggerHuntEffect(x, y) {
+            const ring = createSVGEl('circle', {
+                cx: x, cy: y, r: 10,
+                fill: 'none',
+                stroke: '#fb923c',
+                class: 'hunt-shockwave'
+            });
+            const ring2 = createSVGEl('circle', {
+                cx: x, cy: y, r: 8,
+                fill: 'none',
+                stroke: '#e11d48',
+                class: 'hunt-shockwave'
+            });
+            effectsLayer.appendChild(ring);
+            effectsLayer.appendChild(ring2);
+            setTimeout(() => {
+                ring.remove();
+                ring2.remove();
+            }, 600);
+        }
+
+        function checkWinCondition() {
+            const aliveGoats = state.goats.filter(g => g.alive).length;
+            if (aliveGoats === 0) {
+                state.gameOver = true;
+                state.winner = 'tiger';
+                showVictoryModal('tiger');
+                return;
+            }
+
+            // If it's Tiger's turn (or immediately after Goats move), check if Tiger is trapped
+            const tigerMoves = getTigerLegalMoves();
+            if (state.turn === 'tiger' && tigerMoves.length === 0) {
+                state.gameOver = true;
+                state.winner = 'goat';
+                showVictoryModal('goat');
+            }
+        }
+
+        // 8. SIMPLE SMART AI
+        function performAIMove() {
+            if (state.gameOver) return;
+            if (state.turn === 'tiger') {
+                const moves = getTigerLegalMoves();
+                if (moves.length === 0) return;
+                // Prioritize hunting moves!
+                const hunts = moves.filter(m => m.type === 'hunt');
+                if (hunts.length > 0) {
+                    executeMove(hunts[Math.floor(Math.random() * hunts.length)]);
+                    return;
+                }
+                // Otherwise pick a move that maintains mobility
+                moves.sort((a, b) => {
+                    const simA = { ...state, tigerPos: a.to };
+                    const simB = { ...state, tigerPos: b.to };
+                    return getTigerLegalMoves(simB).length - getTigerLegalMoves(simA).length;
+                });
+                const best = moves.slice(0, Math.min(2, moves.length));
+                executeMove(best[Math.floor(Math.random() * best.length)]);
+            } else {
+                const moves = getAllGoatsLegalMoves();
+                if (moves.length === 0) return;
+                // Score goat moves: avoid getting jumped, try to reduce tiger mobility
+                let bestScore = -9999;
+                let bestMoves = [];
+                moves.forEach(m => {
+                    const simGoats = state.goats.map(g => g.id === m.goatId ? { ...g, pos: m.to } : { ...g });
+                    const simState = { ...state, goats: simGoats, turn: 'tiger' };
+                    const tigerResponses = getTigerLegalMoves(simState);
+                    const tigerCanHunt = tigerResponses.some(r => r.type === 'hunt');
+                    let score = -tigerResponses.length * 10;
+                    if (tigerCanHunt) score -= 100;
+                    if (tigerResponses.length === 0) score += 500;
+                    score += Math.random() * 2;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMoves = [m];
+                    } else if (score === bestScore) {
+                        bestMoves.push(m);
+                    }
+                });
+                executeMove(bestMoves[Math.floor(Math.random() * bestMoves.length)]);
+            }
+        }
+
+        // 9. RENDERING UPDATES
+        function renderPieces() {
+            // Update Tiger position
+            const tNode = NODES[state.tigerPos];
+            const tigerEl = document.getElementById('piece-TIGER');
+            if (tigerEl) {
+                tigerEl.setAttribute('transform', `translate(${tNode.x}, ${tNode.y})`);
+                const ring = document.getElementById('select-ring-TIGER');
+                if (ring) ring.classList.toggle('hidden', state.selectedPiece !== 'TIGER');
+            }
+
+            // Update Goats
+            state.goats.forEach(g => {
+                const el = document.getElementById(`piece-${g.id}`);
+                if (!el) return;
+                if (!g.alive) {
+                    el.style.opacity = '0';
+                    el.style.pointerEvents = 'none';
+                } else {
+                    const n = NODES[g.pos];
+                    el.style.opacity = '1';
+                    el.style.pointerEvents = 'auto';
+                    el.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+                    const ring = document.getElementById(`select-ring-${g.id}`);
+                    if (ring) ring.classList.toggle('hidden', state.selectedPiece !== g.id);
+                }
+            });
+        }
+
+        function renderHighlights() {
+            highlightsLayer.innerHTML = '';
+            if (!state.selectedPiece || state.gameOver) return;
+
+            let legal = [];
+            if (state.turn === 'tiger' && state.selectedPiece === 'TIGER') {
+                legal = getTigerLegalMoves();
+            } else if (state.turn === 'goat' && state.selectedPiece !== 'TIGER') {
+                legal = getGoatLegalMoves(state.selectedPiece);
+            }
+
+            legal.forEach(m => {
+                const target = NODES[m.to];
+                const isHunt = m.type === 'hunt';
+                const color = isHunt ? '#fb7185' : '#34d399';
+                const fill = isHunt ? 'rgba(225, 29, 72, 0.28)' : 'rgba(52, 211, 153, 0.24)';
+
+                const g = createSVGEl('g', { class: 'cursor-pointer' });
+                g.appendChild(createSVGEl('circle', {
+                    cx: target.x, cy: target.y, r: isHunt ? 24 : 20,
+                    fill: fill,
+                    stroke: color,
+                    'stroke-width': isHunt ? '3' : '2.2',
+                    class: 'target-indicator'
+                }));
+                g.appendChild(createSVGEl('circle', {
+                    cx: target.x, cy: target.y, r: 7,
+                    fill: color
+                }));
+                g.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleNodeClick(m.to);
+                });
+                highlightsLayer.appendChild(g);
+            });
+        }
+
+        function renderHUD() {
+            // Turn Indicator
+            if (state.turn === 'tiger') {
+                turnText.textContent = "Tiger";
+                turnText.className = "text-xs sm:text-sm font-bold text-amber-300";
+                turnDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]";
+                turnCard.classList.add('border-amber-400/50');
+                turnCard.classList.remove('border-cyan-400/50');
+            } else {
+                turnText.textContent = "Goats";
+                turnText.className = "text-xs sm:text-sm font-bold text-cyan-300";
+                turnDot.className = "w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]";
+                turnCard.classList.add('border-cyan-400/50');
+                turnCard.classList.remove('border-amber-400/50');
+            }
+
+            // Goats Remaining pips
+            const aliveCount = state.goats.filter(g => g.alive).length;
+            const huntedCount = 3 - aliveCount;
+            huntedText.textContent = `${huntedCount}/3 hunted`;
+            const pips = goatPips.children;
+            for (let i = 0; i < 3; i++) {
+                if (i < aliveCount) {
+                    pips[i].className = "w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] transition-all duration-300";
+                } else {
+                    pips[i].className = "w-3 h-3 rounded-full bg-slate-700 border border-rose-500/50 transition-all duration-300";
+                }
+            }
+
+            // Tiger Mobility
+            const tMoves = getTigerLegalMoves().length;
+            tigerMovesCount.textContent = tMoves;
+            if (tMoves === 0) {
+                tigerStatusHint.textContent = "Trapped!";
+                tigerStatusHint.className = "text-[10px] text-cyan-300 font-bold";
+            } else if (tMoves === 1) {
+                tigerStatusHint.textContent = "Danger!";
+                tigerStatusHint.className = "text-[10px] text-rose-400 font-semibold";
+            } else {
+                tigerStatusHint.textContent = "Free";
+                tigerStatusHint.className = "text-[10px] text-emerald-400";
+            }
+
+            moveCounter.textContent = state.moveCount;
+            undoBtn.disabled = state.history.length === 0;
+        }
+
+        function renderAll() {
+            renderPieces();
+            renderHighlights();
+            renderHUD();
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            toastBanner.textContent = msg;
+            toastBanner.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastBanner.style.opacity = '0';
+            }, 1800);
+        }
+
+        // 10. VICTORY MODAL & CONFETTI
+        const victoryModal = document.getElementById('victoryModal');
+        function showVictoryModal(winner) {
+            sound.playVictory();
+            const isTiger = winner === 'tiger';
+            document.getElementById('victoryEmoji').textContent = isTiger ? '🐅👑' : '🐐✨';
+            document.getElementById('victoryTitle').textContent = isTiger ? 'Tiger Wins!' : 'Goats Win!';
+            document.getElementById('victoryTitle').className = isTiger
+                ? 'font-royal text-3xl font-extrabold text-amber-300 tracking-wide mb-1'
+                : 'font-royal text-3xl font-extrabold text-cyan-300 tracking-wide mb-1';
+            document.getElementById('victorySubtitle').textContent = isTiger
+                ? 'All 3 Goats have been hunted!'
+                : 'The Royal Tiger is completely trapped!';
+            document.getElementById('victoryMoves').textContent = state.moveCount;
+            const hunted = 3 - state.goats.filter(g => g.alive).length;
+            document.getElementById('victoryHunted').textContent = `${hunted}/3`;
+
+            victoryModal.classList.remove('hidden');
+            victoryModal.classList.add('flex');
+            launchConfetti(isTiger ? ['#f5c542', '#fb923c', '#e11d48'] : ['#22d3ee', '#10b981', '#ecfeff']);
+        }
+
+        function launchConfetti(colors) {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const pieces = Array.from({ length: 75 }, () => ({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * 100,
+                size: 5 + Math.random() * 7,
+                speedY: 2.5 + Math.random() * 4.5,
+                speedX: -2 + Math.random() * 4,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                angle: Math.random() * 360,
+                spin: -6 + Math.random() * 12
+            }));
+            let frames = 0;
+            function frame() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.angle += p.spin;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.angle * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    ctx.restore();
+                });
+                frames++;
+                if (frames < 140) requestAnimationFrame(frame);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(frame);
+        }
+
+        // 11. CONTROLS & INITIALIZATION
+        function resetGame() {
+            state.tigerPos = '0';
+            state.goats = [
+                { id: 'G1', pos: 'L3', alive: true },
+                { id: 'G2', pos: 'M3', alive: true },
+                { id: 'G3', pos: 'R3', alive: true }
+            ];
+            state.turn = 'tiger';
+            state.selectedPiece = null;
+            state.moveCount = 0;
+            state.history = [];
+            state.gameOver = false;
+            state.winner = null;
+
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+            renderAll();
+
+            // If AI mode and player chose Goats, AI Tiger opens first
+            if (state.mode === 'ai' && state.playerSide === 'goat') {
+                setTimeout(performAIMove, 500);
+            }
+        }
+
+        document.getElementById('restartBtn').addEventListener('click', resetGame);
+        document.getElementById('playAgainBtn').addEventListener('click', resetGame);
+
+        undoBtn.addEventListener('click', () => {
+            if (state.history.length === 0) return;
+            // In AI mode, undo 2 steps if possible so player gets their turn back
+            const steps = (state.mode === 'ai' && state.history.length >= 2) ? 2 : 1;
+            let snap = null;
+            for (let i = 0; i < steps; i++) {
+                snap = state.history.pop();
+            }
+            if (snap) {
+                state.tigerPos = snap.tigerPos;
+                state.goats = snap.goats;
+                state.turn = snap.turn;
+                state.moveCount = snap.moveCount;
+                state.selectedPiece = null;
+                state.gameOver = false;
+                renderAll();
+            }
+        });
+
+        // Sound toggle
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            document.getElementById('soundOnIcon').classList.toggle('hidden', !sound.enabled);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', sound.enabled);
+        });
+
+        // Mode buttons (2 Players vs AI)
+        const aiSideSelector = document.getElementById('aiSideSelector');
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.mode;
+                if (state.mode === mode) return;
+                state.mode = mode;
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    const active = b.dataset.mode === mode;
+                    b.className = active
+                        ? 'mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-400 text-slate-950 shadow'
+                        : 'mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white';
+                });
+                aiSideSelector.classList.toggle('hidden', mode !== 'ai');
+                aiSideSelector.classList.toggle('flex', mode === 'ai');
+                resetGame();
+            });
+        });
+
+        // AI side selector buttons
+        document.querySelectorAll('.ai-side-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.playerSide = btn.dataset.side;
+                document.querySelectorAll('.ai-side-btn').forEach(b => {
+                    const active = b.dataset.side === state.playerSide;
+                    if (active) {
+                        b.className = b.dataset.side === 'tiger'
+                            ? 'ai-side-btn px-2.5 py-1 rounded-lg border border-amber-400/60 bg-amber-500/20 text-amber-300 font-semibold transition'
+                            : 'ai-side-btn px-2.5 py-1 rounded-lg border border-cyan-400/60 bg-cyan-500/20 text-cyan-300 font-semibold transition';
+                    } else {
+                        b.className = 'ai-side-btn px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/70 text-slate-300 font-semibold transition';
+                    }
+                });
+                resetGame();
+            });
+        });
+
+        // Rules Modal
+        const rulesModal = document.getElementById('rulesModal');
+        document.getElementById('rulesBtn').addEventListener('click', () => {
+            rulesModal.classList.remove('hidden');
+            rulesModal.classList.add('flex');
+        });
+        document.getElementById('closeRulesBtn').addEventListener('click', () => {
+            rulesModal.classList.add('hidden');
+            rulesModal.classList.remove('flex');
+        });
+        document.getElementById('gotItRulesBtn').addEventListener('click', () => {
+            rulesModal.classList.add('hidden');
+            rulesModal.classList.remove('flex');
+        });
+
+        // Boot game on window load
+        window.onload = () => {
+            drawBoardBase();
+            initPiecesLayer();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
